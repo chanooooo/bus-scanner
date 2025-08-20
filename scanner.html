@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Bus Check-in Scanner</title>
+  <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+  <style>
+    body {
+      font-family: Arial;
+      text-align: center;
+      padding: 20px;
+    }
+    #reader {
+      width: 100%;
+      max-width: 500px;
+      margin: auto;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Bus QR Check-in</h2>
+  <p>Scan student QR code to auto check-in.</p>
+
+  <div id="reader"></div>
+  <p id="status">Waiting for scan...</p>
+
+  <script>
+    // === CONFIGURATION ===
+    const BUS_NO = "Bus 5"; // 👈 Set the bus number here (per bus)
+    const FORM_URL = "https://docs.google.com/forms/d/e/YOUR_FORM_ID/formResponse";
+
+    // Replace these with your actual form field entry IDs:
+    const FIELD_NAME = "entry.1111111111";  // Name
+    const FIELD_ID = "entry.2222222222";    // Student ID
+    const FIELD_BUS = "entry.3333333333";   // Bus No
+
+    // === QR Scanner Setup ===
+    const html5QrCode = new Html5Qrcode("reader");
+    const qrConfig = { fps: 10, qrbox: 250 };
+
+    function onScanSuccess(decodedText, decodedResult) {
+      document.getElementById("status").innerText = `Scanned: ${decodedText}`;
+      
+      // Assume QR contains: name=Alice Chen&id=12345
+      const urlParams = new URLSearchParams(decodedText);
+      const name = urlParams.get("name");
+      const id = urlParams.get("id");
+
+      if (!name || !id) {
+        document.getElementById("status").innerText = "Invalid QR Code format.";
+        return;
+      }
+
+      // Build form submission URL
+      const formData = new URLSearchParams();
+      formData.append(FIELD_NAME, name);
+      formData.append(FIELD_ID, id);
+      formData.append(FIELD_BUS, BUS_NO);
+
+      fetch(FORM_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: {
+          "Content-Type": "application/x-www-form-urlencoded"
+        },
+        body: formData.toString()
+      });
+
+      document.getElementById("status").innerText = `✅ Submitted: ${name} (${id}) on ${BUS_NO}`;
+
+      // Pause scanning for 2 seconds before resuming
+      html5QrCode.pause();
+      setTimeout(() => {
+        document.getElementById("status").innerText = "Waiting for scan...";
+        html5QrCode.resume();
+      }, 2000);
+    }
+
+    // Start scanner
+    Html5Qrcode.getCameras().then(devices => {
+      if (devices && devices.length) {
+        html5QrCode.start({ facingMode: "environment" }, qrConfig, onScanSuccess);
+      }
+    }).catch(err => {
+      document.getElementById("status").innerText = `Camera Error: ${err}`;
+    });
+  </script>
+</body>
+</html>
